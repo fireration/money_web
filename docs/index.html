@@ -7,8 +7,8 @@
   <meta name="description" content="지출을 한 건씩 쌓고 월간 예산과 비교하세요.">
   <title>소비 탑</title>
   <link rel="icon" href="./assets/tower-indigo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/indigo.css">
-  <script type="module" src="./assets/app.js"></script>
+  <link rel="stylesheet" href="./assets/spending.css">
+  <script type="module" src="./assets/spending.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
   <main class="shell">
     <h1>이번 달 소비</h1>
     <div class="workspace">
-      <section class="overview" aria-labelledby="tower-title">
+      <div class="overview">
         <dl class="summary" aria-live="polite">
           <div class="summary-item">
             <dt>누적 지출</dt>
@@ -33,7 +33,7 @@
           </div>
         </dl>
 
-        <div class="chart-frame">
+        <section class="chart-frame" aria-labelledby="tower-title">
           <header class="chart-header">
             <h2 id="tower-title">지출 탑</h2>
             <div class="legend">
@@ -50,58 +50,61 @@
               <span class="zero">0원</span>
             </div>
           </div>
-        </div>
-      </section>
-
-      <aside class="controls" aria-label="예산 및 지출 관리">
-        <section class="control-section" aria-labelledby="budget-title">
-          <h2 id="budget-title"><label for="budget-input">월간 예산</label></h2>
-          <form id="budget-form" novalidate>
-            <div class="entry-row">
-              <div class="amount-field">
-                <input id="budget-input" type="text" inputmode="numeric" autocomplete="off"
-                  placeholder="100,000" maxlength="48" aria-describedby="budget-error" disabled>
-                <span aria-hidden="true">원</span>
-              </div>
-              <button id="budget-button" class="button budget-button" disabled>설정</button>
-            </div>
-            <p class="error" id="budget-error" role="alert" hidden></p>
-          </form>
         </section>
+      </div>
 
-        <section class="control-section" aria-labelledby="expense-title">
-          <h2 id="expense-title"><label for="expense-input">지출 등록</label></h2>
-          <form id="expense-form" novalidate>
-            <div class="entry-row">
-              <div class="amount-field">
-                <input id="expense-input" type="text" inputmode="numeric" autocomplete="off"
-                  placeholder="10,000" maxlength="48" aria-describedby="expense-hint expense-error" disabled>
-                <span aria-hidden="true">원</span>
+      <div class="controls">
+        <div class="entry-controls">
+          <section class="control-section" aria-labelledby="budget-title">
+            <h2 id="budget-title"><label for="budget-input">월간 예산</label></h2>
+            <form id="budget-form" novalidate>
+              <div class="entry-row">
+                <div class="amount-field">
+                  <input id="budget-input" type="text" inputmode="numeric" autocomplete="off"
+                    placeholder="100,000" maxlength="48" aria-describedby="budget-error" disabled>
+                  <span aria-hidden="true">원</span>
+                </div>
+                <button id="budget-button" class="button budget-button" disabled>설정</button>
               </div>
-              <button id="expense-button" class="button primary" disabled>등록</button>
-            </div>
-            <p class="hint" id="expense-hint">월간 예산을 먼저 설정해 주세요.</p>
-            <p class="error" id="expense-error" role="alert" hidden></p>
-          </form>
-        </section>
+              <p class="error" id="budget-error" role="alert" hidden></p>
+            </form>
+          </section>
 
-        <div class="connection" id="connection">
-          <p id="connection-message" role="status">저장된 기록을 확인하고 있어요.</p>
-          <button type="button" id="retry" class="button retry-button" hidden>다시 불러오기</button>
-        </div>
+          <section class="control-section" aria-labelledby="expense-title">
+            <h2 id="expense-title"><label for="expense-input">지출 등록</label></h2>
+            <form id="expense-form" novalidate>
+              <div class="entry-row">
+                <div class="amount-field">
+                  <input id="expense-input" type="text" inputmode="numeric" autocomplete="off"
+                    placeholder="10,000" maxlength="48" aria-describedby="expense-hint expense-error" enterkeyhint="done" disabled>
+                  <span aria-hidden="true">원</span>
+                </div>
+                <button id="expense-button" class="button primary" disabled>등록</button>
+              </div>
+              <p class="hint" id="expense-hint">월간 예산을 먼저 설정해 주세요.</p>
+              <p class="error" id="expense-error" role="alert" hidden></p>
+            </form>
+          </section>
 
-        <section class="control-section history" aria-labelledby="history-title">
-          <div class="history-heading">
-            <h2 id="history-title">지출 내역</h2>
-            <span id="count" class="count"></span>
+          <div class="connection" id="connection">
+            <p id="connection-message" role="status">저장된 기록을 확인하고 있어요.</p>
+            <button type="button" id="retry" class="button retry-button" hidden>다시 불러오기</button>
           </div>
-          <ul id="expenses" class="expenses"></ul>
-          <p class="hint empty-history" id="empty-history">기록을 불러오는 중이에요.</p>
-          <p class="error" id="delete-error" role="alert" hidden></p>
-        </section>
+        </div>
 
-        <p class="storage-note">이 브라우저에서 기록을 다시 볼 수 있어요. 기기를 바꾸거나 브라우저 데이터를 지우면 이전 기록에 접근할 수 없어요.</p>
-      </aside>
+        <div class="record-controls">
+          <section class="control-section history" aria-labelledby="history-title">
+            <div class="history-heading">
+              <h2 id="history-title">지출 내역</h2>
+              <span id="count" class="count"></span>
+            </div>
+            <ul id="expenses" class="expenses"></ul>
+            <p class="hint empty-history" id="empty-history">기록을 불러오는 중이에요.</p>
+          </section>
+
+          <p class="storage-note">이 브라우저에서 기록을 다시 볼 수 있어요. 기기를 바꾸거나 브라우저 데이터를 지우면 이전 기록에 접근할 수 없어요.</p>
+        </div>
+      </div>
     </div>
     <p id="announcement" class="visually-hidden" role="status"></p>
     <noscript><p class="error">지출을 기록하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
