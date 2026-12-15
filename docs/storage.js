@@ -1,94 +1,84 @@
 import { supabaseUrl, supabasePublishableKey } from "./config.js";
 
-const budgets = "spending_tower_budgets";
-const expenses = "spending_tower_expenses";
-const authStorageKey = "spending-tower.auth";
-
-function read(result) {
-  if (result.error) throw result.error;
-  return result.data;
-}
+const keyFormat = /^[0-9a-f]{64}$/;
 
 export async function openStorage() {
   if (!supabaseUrl || !supabasePublishableKey.startsWith("sb_publishable_")) {
     throw new Error("SUPABASE_NOT_CONFIGURED");
   }
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
-  const client = createClient(supabaseUrl, supabasePublishableKey, {
-    auth: { storageKey: authStorageKey, detectSessionInUrl: false },
-  });
 
-  async function getSession() {
-    return read(await client.auth.getSession()).session;
+  const project = new URL(supabaseUrl);
+  const storageKey = "spending-tower.browser-key." + project.hostname;
+  const endpoint = new URL("/rest/v1/rpc/spending_tower_access", project);
+
+  function readKey() {
+    let key;
+    try {
+      key = localStorage.getItem(storageKey);
+    } catch {
+      throw new Error("BROWSER_STORAGE_UNAVAILABLE");
+    }
+    if (key !== null && !keyFormat.test(key)) throw new Error("BROWSER_KEY_INVALID");
+    return key;
   }
 
-  async function getOrCreateSession() {
-    const restoreOrCreate = async () => {
-      const saved = await getSession();
-      if (saved) return saved;
-      const probe = authStorageKey + ".probe";
+  async function getOrCreateKey() {
+    const getKey = () => {
+      const current = readKey();
+      if (current) return current;
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
       try {
-        localStorage.setItem(probe, "1");
-        localStorage.removeItem(probe);
+        localStorage.setItem(storageKey, key);
+        if (localStorage.getItem(storageKey) !== key) throw new Error();
       } catch {
-        throw new Error("SESSION_STORAGE_UNAVAILABLE");
+        throw new Error("BROWSER_STORAGE_UNAVAILABLE");
       }
-      const { session } = read(await client.auth.signInAnonymously());
-      if (!session) throw new Error("SESSION_UNAVAILABLE");
-      return session;
+      return key;
     };
-    if (navigator.locks) {
-      return navigator.locks.request(authStorageKey + ".create", restoreOrCreate);
-    }
-    return restoreOrCreate();
+    if (navigator.locks) return navigator.locks.request(storageKey, getKey);
+    return getKey();
+  }
+
+  async function request(action, month, key, values = {}) {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: supabasePublishableKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_action: action, p_month: month, p_browser_key: key, ...values }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("SUPABASE_REQUEST_FAILED");
+    return action === "load" ? response.json() : null;
   }
 
   async function loadMonth(month) {
-    const session = await getSession();
-    if (!session) return { budget: null, entries: [] };
-    const owner = session.user.id;
-
-    async function loadExpenses() {
-      const entries = [];
-      let lastRecord = "0";
-      while (true) {
-        const rows = read(await client.from(expenses).select("id,amount::text,record_no::text")
-          .eq("owner_id", owner).eq("month_start", month)
-          .gt("record_no", lastRecord).order("record_no").limit(400));
-        if (!rows.length) return entries;
-        for (const row of rows) entries.push({ id: row.id, amount: BigInt(row.amount) });
-        lastRecord = rows.at(-1).record_no;
-      }
-    }
-
-    const [budget, entries] = await Promise.all([
-      client.from(budgets).select("amount::text").eq("owner_id", owner)
-        .eq("month_start", month).maybeSingle().then(read),
-      loadExpenses(),
-    ]);
-    return { budget: budget ? BigInt(budget.amount) : null, entries };
+    const key = readKey();
+    if (!key) return { budget: null, entries: [] };
+    const data = await request("load", month, key);
+    return {
+      budget: data.budget === null ? null : BigInt(data.budget),
+      entries: data.entries.map((entry) => ({ id: entry.id, amount: BigInt(entry.amount) })),
+    };
   }
 
   async function saveBudget(month, amount) {
-    const session = await getOrCreateSession();
-    read(await client.from(budgets).upsert({
-      owner_id: session.user.id, month_start: month, amount: amount.toString(),
-    }, { onConflict: "owner_id,month_start" }));
+    const key = await getOrCreateKey();
+    await request("budget", month, key, { p_amount: amount.toString() });
   }
 
   async function addExpense(month, entry) {
-    const session = await getSession();
-    if (!session) throw new Error("SESSION_UNAVAILABLE");
-    read(await client.from(expenses).upsert({
-      id: entry.id, owner_id: session.user.id, month_start: month, amount: entry.amount.toString(),
-    }, { onConflict: "id", ignoreDuplicates: true }));
+    const key = readKey();
+    if (!key) throw new Error("BROWSER_KEY_MISSING");
+    await request("add", month, key, { p_expense_id: entry.id, p_amount: entry.amount.toString() });
   }
 
   async function deleteExpense(month, id) {
-    const session = await getSession();
-    if (!session) throw new Error("SESSION_UNAVAILABLE");
-    read(await client.from(expenses).delete()
-      .eq("owner_id", session.user.id).eq("month_start", month).eq("id", id));
+    const key = readKey();
+    if (!key) throw new Error("BROWSER_KEY_MISSING");
+    await request("delete", month, key, { p_expense_id: id });
   }
 
   return { loadMonth, saveBudget, addExpense, deleteExpense };

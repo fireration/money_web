@@ -201,7 +201,8 @@ async function load(reset = false) {
   } catch (error) {
     refreshRequired = true;
     const setup = error.message === "SUPABASE_NOT_CONFIGURED";
-    showConnection(setup ? "아직 저장 공간이 연결되지 않았어요." : "저장된 기록을 불러오지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.", true);
+    const fallback = "저장된 기록을 불러오지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.";
+    showConnection(setup ? "아직 저장 공간이 연결되지 않았어요." : browserError(error, fallback), true);
     if (!snapshot) {
       byId("empty-chart").textContent = "지출 탑을 불러올 수 없어요.";
       plot.setAttribute("aria-label", "지출 탑을 불러올 수 없어요.");
@@ -219,11 +220,11 @@ function syncMonth() {
   return false;
 }
 
-function writeError(error) {
-  if (error.code === "anonymous_provider_disabled") return "저장 공간의 익명 접속이 꺼져 있어요.";
-  if (error.message === "SESSION_STORAGE_UNAVAILABLE") return "브라우저에서 사이트 데이터 저장을 허용해 주세요.";
-  if (error.message === "SESSION_UNAVAILABLE") return "저장 연결이 끊겼어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.";
-  return "저장을 확인하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.";
+function browserError(error, fallback) {
+  if (error.message === "BROWSER_STORAGE_UNAVAILABLE") return "브라우저에서 사이트 데이터 저장을 허용해 주세요.";
+  if (error.message === "BROWSER_KEY_INVALID") return "이 브라우저에 저장된 기록 키를 읽을 수 없어요.";
+  if (error.message === "BROWSER_KEY_MISSING") return "이 브라우저에서 기록 키를 찾을 수 없어요. 페이지를 새로고침해 주세요.";
+  return fallback;
 }
 
 async function mutate(write, accepted, failed) {
@@ -234,7 +235,7 @@ async function mutate(write, accepted, failed) {
   } catch (error) {
     busy = false;
     setControls();
-    failed(writeError(error));
+    failed(browserError(error, "저장을 확인하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요."));
     return;
   }
 
