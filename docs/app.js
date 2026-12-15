@@ -1,0 +1,316 @@
+import { openStorage } from "./storage.js";
+
+const byId = (id) => document.getElementById(id);
+const periodFormat = new Intl.DateTimeFormat("en", {
+  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit",
+});
+const numberFormat = new Intl.NumberFormat("ko-KR");
+const won = (value) => numberFormat.format(value) + "원";
+
+const forms = {
+  budget: { input: byId("budget-input"), button: byId("budget-button"), error: byId("budget-error") },
+  expense: { input: byId("expense-input"), button: byId("expense-button"), error: byId("expense-error") },
+};
+const list = byId("expenses");
+const plot = byId("chart");
+const stack = byId("stack");
+const connection = byId("connection");
+const retry = byId("retry");
+
+let storage, month, snapshot;
+let busy = false;
+let refreshRequired = false;
+let pendingExpense;
+
+function currentMonth() {
+  const parts = periodFormat.formatToParts();
+  const year = parts.find(({ type }) => type === "year").value;
+  const month = parts.find(({ type }) => type === "month").value;
+  return year + "-" + month + "-01";
+}
+
+function updateMonth() {
+  const [year, number] = month.split("-");
+  const label = byId("month");
+  label.dateTime = year + "-" + number;
+  label.textContent = year + "년 " + Number(number) + "월";
+}
+
+function setInputError(field, message = "") {
+  field.input.toggleAttribute("aria-invalid", Boolean(message));
+  if (message) field.input.setAttribute("aria-invalid", "true");
+  field.error.hidden = !message;
+  field.error.textContent = message;
+}
+
+function parseAmount(input) {
+  const value = input.trim();
+  if (!value) throw new Error("금액을 입력해 주세요.");
+  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(value)) {
+    throw new Error("금액은 1원 이상의 정수로 입력해 주세요.");
+  }
+  const amount = BigInt(value.replaceAll(",", ""));
+  if (amount === 0n) throw new Error("금액은 1원 이상이어야 해요.");
+  if (amount >= 10n ** 30n) throw new Error("금액은 30자리까지 입력할 수 있어요.");
+  return amount;
+}
+
+function showConnection(message = "", failed = false) {
+  byId("connection-message").textContent = message;
+  connection.hidden = !message;
+  connection.toggleAttribute("data-error", failed);
+  retry.hidden = !failed;
+}
+
+function setControls() {
+  const unavailable = busy || refreshRequired || !snapshot;
+  forms.budget.input.readOnly = busy;
+  forms.expense.input.readOnly = busy;
+  forms.budget.input.disabled = refreshRequired || !snapshot;
+  forms.expense.input.disabled = refreshRequired || !snapshot?.budget;
+  forms.budget.button.disabled = unavailable;
+  forms.expense.button.disabled = unavailable || !snapshot.budget;
+  byId("expense-hint").hidden = !snapshot || Boolean(snapshot.budget);
+  retry.disabled = busy;
+  for (const button of list.querySelectorAll("button")) button.disabled = unavailable;
+}
+
+function renderTower(entries, total, budget) {
+  const empty = byId("empty-chart");
+  empty.hidden = entries.length > 0;
+  const line = byId("budget-line");
+  line.hidden = budget === null;
+  const maximum = total > (budget ?? 0n) ? total : (budget ?? 0n);
+  const height = (amount) => maximum ? Number(amount * 82_000_000_000n / maximum) / 1_000_000_000 : 0;
+  if (budget !== null) {
+    line.style.bottom = height(budget) + "%";
+    byId("line-amount").textContent = "예산 " + won(budget);
+  }
+
+  let base = 0n;
+  const blocks = document.createDocumentFragment();
+  for (const entry of entries) {
+    const top = base + entry.amount;
+    const block = document.createElement("div");
+    block.className = "block";
+    block.style.bottom = height(base) + "%";
+    block.style.height = height(top) - height(base) + "%";
+    if (budget !== null && top > budget) {
+      const over = base >= budget ? entry.amount : top - budget;
+      block.dataset.over = "";
+      block.style.setProperty("--over", Number(over * 100_000_000n / entry.amount) / 1_000_000 + "%");
+    }
+    if (height(top) - height(base) >= 14) {
+      const label = document.createElement("span");
+      label.className = "block-amount";
+      label.textContent = won(entry.amount);
+      block.append(label);
+    }
+    blocks.append(block);
+    base = top;
+  }
+  stack.replaceChildren(blocks);
+
+  const emptyLabel = document.createElement("span");
+  emptyLabel.textContent = "아직 등록된 지출이 없어요.";
+  empty.replaceChildren(emptyLabel);
+  const cap = budget === null ? "월간 예산 미설정" : "월간 예산 " + won(budget);
+  plot.setAttribute("aria-label", "지출 탑. " + entries.length + "건, 누적 지출 " + won(total) + ". " + cap + ".");
+}
+
+function renderHistory(entries) {
+  const rows = document.createDocumentFragment();
+  for (let position = entries.length - 1; position >= 0; position -= 1) {
+    const entry = entries[position];
+    const row = document.createElement("li");
+    const amount = document.createElement("span");
+    amount.className = "expense-amount";
+    amount.textContent = won(entry.amount);
+    const remove = document.createElement("button");
+    remove.className = "button delete-button";
+    remove.type = "button";
+    remove.textContent = "삭제";
+    remove.setAttribute("aria-label", (position + 1) + "번째 지출 " + won(entry.amount) + " 삭제");
+    remove.dataset.id = entry.id;
+    row.append(amount, remove);
+    rows.append(row);
+  }
+  list.replaceChildren(rows);
+  byId("count").textContent = entries.length + "건";
+  byId("empty-history").textContent = "등록한 지출이 여기에 표시돼요.";
+  byId("empty-history").hidden = entries.length > 0;
+}
+
+function renderSnapshot() {
+  const { budget, entries } = snapshot;
+  const total = entries.reduce((sum, entry) => sum + entry.amount, 0n);
+  const over = budget !== null && total > budget;
+  const reached = budget !== null && total === budget;
+  byId("spent").textContent = won(total);
+  byId("balance-label").textContent = over ? "초과 금액" : "남은 예산";
+  byId("balance").textContent = budget === null ? "—" : won(over ? total - budget : budget - total);
+  byId("balance-card").dataset.status = over ? "over" : "";
+  byId("balance-note").textContent = budget === null ? "예산 미설정" : reached ? "예산선에 도달했어요." : "";
+  byId("over-legend").hidden = !over;
+  forms.budget.button.textContent = budget === null ? "설정" : "변경";
+  forms.budget.button.setAttribute("aria-label", budget === null ? "월간 예산 설정" : "월간 예산 변경");
+  renderTower(entries, total, budget);
+  renderHistory(entries);
+}
+
+function resetSnapshot() {
+  snapshot = null;
+  pendingExpense = null;
+  for (const field of Object.values(forms)) {
+    field.input.value = "";
+    setInputError(field);
+  }
+  byId("spent").textContent = "—";
+  byId("balance").textContent = "—";
+  byId("balance-label").textContent = "남은 예산";
+  byId("balance-note").textContent = "";
+  byId("balance-card").dataset.status = "";
+  byId("over-legend").hidden = true;
+  byId("budget-line").hidden = true;
+  byId("empty-chart").hidden = false;
+  byId("empty-chart").textContent = "지출 탑을 불러오는 중입니다.";
+  plot.setAttribute("aria-label", "지출 탑을 불러오는 중입니다.");
+  stack.replaceChildren();
+  list.replaceChildren();
+  byId("count").textContent = "";
+  byId("empty-history").hidden = false;
+  byId("empty-history").textContent = "기록을 불러오는 중이에요.";
+  byId("delete-error").hidden = true;
+}
+
+async function load(reset = false) {
+  if (busy) return;
+  busy = true;
+  if (reset) resetSnapshot();
+  month = currentMonth();
+  updateMonth();
+  showConnection("저장된 기록을 확인하고 있어요.");
+  setControls();
+  try {
+    storage ??= await openStorage();
+    snapshot = await storage.loadMonth(month);
+    forms.budget.input.value = snapshot.budget === null ? "" : numberFormat.format(snapshot.budget);
+    refreshRequired = false;
+    renderSnapshot();
+    showConnection();
+  } catch (error) {
+    refreshRequired = true;
+    const setup = error.message === "SUPABASE_NOT_CONFIGURED";
+    showConnection(setup ? "아직 저장 공간이 연결되지 않았어요." : "저장된 기록을 불러오지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.", true);
+    if (!snapshot) {
+      byId("empty-chart").textContent = "지출 탑을 불러올 수 없어요.";
+      plot.setAttribute("aria-label", "지출 탑을 불러올 수 없어요.");
+      byId("empty-history").textContent = "지출 내역을 불러올 수 없어요.";
+    }
+  } finally {
+    busy = false;
+    setControls();
+  }
+}
+
+function syncMonth() {
+  if (month === currentMonth()) return true;
+  if (!busy) void load(true);
+  return false;
+}
+
+function writeError(error) {
+  if (error.code === "anonymous_provider_disabled") return "저장 공간의 익명 접속이 꺼져 있어요.";
+  if (error.message === "SESSION_STORAGE_UNAVAILABLE") return "브라우저에서 사이트 데이터 저장을 허용해 주세요.";
+  if (error.message === "SESSION_UNAVAILABLE") return "저장 연결이 끊겼어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.";
+  return "저장을 확인하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.";
+}
+
+async function mutate(write, accepted, failed) {
+  busy = true;
+  setControls();
+  try {
+    await write();
+  } catch (error) {
+    busy = false;
+    setControls();
+    failed(writeError(error));
+    return;
+  }
+
+  accepted();
+  try {
+    snapshot = await storage.loadMonth(month);
+    renderSnapshot();
+    showConnection();
+  } catch {
+    refreshRequired = true;
+    showConnection("변경은 저장됐지만 최신 기록을 불러오지 못했어요.", true);
+  } finally {
+    busy = false;
+    setControls();
+    syncMonth();
+  }
+}
+
+function bindAmountForm(name, save) {
+  const field = forms[name];
+  field.input.addEventListener("input", () => setInputError(field));
+  byId(name + "-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!syncMonth() || field.button.disabled) return;
+    let amount;
+    try {
+      amount = parseAmount(field.input.value);
+    } catch (error) {
+      setInputError(field, error.message);
+      field.input.focus();
+      return;
+    }
+    setInputError(field);
+    save(field, amount);
+  });
+}
+
+bindAmountForm("budget", (field, amount) => {
+  void mutate(() => storage.saveBudget(month, amount), () => {
+    field.input.value = numberFormat.format(amount);
+    byId("announcement").textContent = "월간 예산 " + won(amount) + "을 저장했어요.";
+  }, (message) => setInputError(field, message));
+});
+
+bindAmountForm("expense", (field, amount) => {
+  if (pendingExpense?.amount !== amount) pendingExpense = { id: crypto.randomUUID(), amount };
+  void mutate(() => storage.addExpense(month, pendingExpense), () => {
+    pendingExpense = null;
+    field.input.value = "";
+    field.input.focus();
+    byId("announcement").textContent = "지출 " + won(amount) + "을 등록했어요.";
+  }, (message) => setInputError(field, message));
+});
+
+list.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-id]");
+  if (!button || button.disabled || !syncMonth()) return;
+  const error = byId("delete-error");
+  error.hidden = true;
+  const position = [...list.querySelectorAll("button")].indexOf(button);
+  let deleted = false;
+  await mutate(() => storage.deleteExpense(month, button.dataset.id), () => {
+    deleted = true;
+    byId("announcement").textContent = "지출을 삭제했어요.";
+  }, (message) => {
+    error.textContent = message;
+    error.hidden = false;
+  });
+  const remaining = list.querySelectorAll("button");
+  if (deleted && !refreshRequired) (remaining[position] ?? remaining[position - 1] ?? forms.expense.input).focus();
+});
+
+retry.addEventListener("click", () => void load(month !== currentMonth()));
+window.addEventListener("focus", syncMonth);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncMonth();
+});
+setInterval(syncMonth, 20_000);
+void load(true);
