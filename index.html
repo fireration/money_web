@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>소비 탑</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        소비 탑
+      </a>
+      <nav aria-label="화면 이동">
+        <a href="#home" aria-current="page">홈</a>
+        <a href="#register">등록</a>
+        <a href="#list">목록</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="home" aria-labelledby="home-title">
+      <header class="page-heading">
+        <h1 id="home-title" tabindex="-1">이번 달 소비</h1>
+        <p id="sample-month"></p>
+      </header>
+
+      <div class="home-grid">
+        <div class="overview">
+          <dl class="summary">
+            <div class="summary-total">
+              <dt>누적 지출</dt>
+              <dd id="total"></dd>
+            </div>
+            <div class="summary-row">
+              <dt>월간 예산</dt>
+              <dd id="budget"></dd>
+            </div>
+            <div class="summary-row">
+              <dt id="balance-label">남은 예산</dt>
+              <dd id="balance"></dd>
+            </div>
+          </dl>
+          <a class="primary-action" href="#register">
+            지출 등록 <span aria-hidden="true">+</span>
+          </a>
+        </div>
+
+        <figure class="tower">
+          <figcaption>
+            <span>지출 블록</span>
+            <span class="record-count" id="tower-count"></span>
+          </figcaption>
+          <div class="plot" aria-hidden="true">
+            <div class="blocks" id="blocks"></div>
+            <div class="budget-line" id="budget-line"><span>예산선</span></div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="register" aria-labelledby="register-title" hidden>
+      <header class="page-heading">
+        <h1 id="register-title" tabindex="-1">지출 등록</h1>
+      </header>
+      <form id="expense-form" class="expense-form" novalidate>
+        <label for="amount">지출 금액</label>
+        <div class="amount-field">
+          <input id="amount" name="amount" type="text" inputmode="numeric" autocomplete="off"
+            placeholder="0" required aria-describedby="amount-help amount-error">
+          <span aria-hidden="true">원</span>
+        </div>
+        <p id="amount-error" class="field-error" role="alert"></p>
+        <p id="amount-help" class="field-help">등록한 지출은 새로고침하면 사라집니다.</p>
+        <button class="primary-action" type="submit">등록</button>
+      </form>
+    </section>
+
+    <section id="list" aria-labelledby="list-title" hidden>
+      <header class="page-heading">
+        <h1 id="list-title" tabindex="-1">지출 목록</h1>
+        <p id="list-count"></p>
+      </header>
+      <ul id="expense-list" class="expense-list"></ul>
+    </section>
+  </main>
+</body>
+</html>
