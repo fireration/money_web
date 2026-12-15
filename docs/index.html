@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#15362d">
+  <meta name="theme-color" content="#10112a">
   <meta name="description" content="지출을 한 건씩 쌓고 월간 예산과 비교하세요.">
   <title>소비 탑</title>
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="icon" href="./assets/tower-indigo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/indigo.css">
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
@@ -22,7 +22,6 @@
     <h1>이번 달 소비</h1>
     <div class="workspace">
       <section class="overview" aria-labelledby="tower-title">
-        <h2 id="tower-title" class="visually-hidden">지출 탑</h2>
         <dl class="summary" aria-live="polite">
           <div class="summary-item">
             <dt>누적 지출</dt>
@@ -34,19 +33,23 @@
           </div>
         </dl>
 
-        <div class="chart" id="chart" role="img" aria-label="지출 탑을 불러오는 중입니다.">
-          <div class="plot" aria-hidden="true">
-            <div class="stack" id="stack"></div>
-            <div class="budget-line" id="budget-line" hidden><span id="line-amount"></span></div>
-            <div class="empty-chart" id="empty-chart">지출 탑을 불러오는 중입니다.</div>
-            <span class="zero">0원</span>
+        <div class="chart-frame">
+          <header class="chart-header">
+            <h2 id="tower-title">지출 탑</h2>
+            <div class="legend">
+              <span><i class="legend-block" aria-hidden="true"></i>지출 한 건</span>
+              <span><i class="legend-line" aria-hidden="true"></i>월간 예산</span>
+              <span id="over-legend" hidden><i class="legend-over" aria-hidden="true"></i>예산을 넘은 부분</span>
+            </div>
+          </header>
+          <div class="chart" id="chart" role="img" aria-label="지출 탑을 불러오는 중입니다.">
+            <div class="plot" aria-hidden="true">
+              <div class="stack" id="stack"></div>
+              <div class="budget-line" id="budget-line" hidden><span id="line-amount"></span></div>
+              <div class="empty-chart" id="empty-chart">지출 탑을 불러오는 중입니다.</div>
+              <span class="zero">0원</span>
+            </div>
           </div>
-        </div>
-
-        <div class="legend">
-          <span><i class="legend-block" aria-hidden="true"></i>지출 한 건</span>
-          <span><i class="legend-line" aria-hidden="true"></i>월간 예산</span>
-          <span id="over-legend" hidden><i class="legend-over" aria-hidden="true"></i>예산을 넘은 부분</span>
         </div>
       </section>
 
