@@ -1,0 +1,368 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color: #202c25;
+  background: #faf9f5;
+  font-synthesis: none;
+  --muted: #516358;
+  --line: #d8ded5;
+  --green: #234c38;
+  --error: #9c3428;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+p,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid #28694c;
+  outline-offset: 4px;
+}
+
+.shell {
+  width: min(100% - clamp(2rem, 8vw, 6rem), 62rem);
+  margin-inline: auto;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+}
+
+.header-inner {
+  min-height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 1.375rem;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.brand-mark i {
+  width: 100%;
+  height: 4px;
+  background: var(--green);
+}
+
+.brand-mark i:first-child {
+  width: 55%;
+}
+
+.brand-mark i:nth-child(2) {
+  width: 77%;
+}
+
+nav {
+  display: flex;
+  gap: clamp(0.125rem, 1vw, 0.5rem);
+}
+
+nav a {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding-inline: clamp(0.5rem, 2vw, 1.125rem);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+nav a[aria-current="page"] {
+  background: #e4ebdf;
+  color: #1f452f;
+}
+
+main {
+  padding-block: clamp(2rem, 6vw, 4.75rem) 3rem;
+}
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.page-heading h1 {
+  font-size: clamp(1.875rem, 5vw, 3.25rem);
+  line-height: 1.16;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+
+.page-heading p,
+.summary dt,
+.record-count,
+.expense-list time,
+.expense-list span,
+.field-help {
+  color: var(--muted);
+}
+
+.page-heading p {
+  font-size: 0.875rem;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+}
+
+.overview {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary {
+  border-top: 2px solid var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-total {
+  padding-block: clamp(1.25rem, 4vw, 2rem);
+  border-bottom: 1px solid var(--line);
+}
+
+.summary-total dd {
+  margin-top: 0.375rem;
+  color: var(--green);
+  font-size: clamp(2.25rem, 6vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.06em;
+  overflow-wrap: anywhere;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.summary-row dd {
+  font-weight: 750;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.over-budget :is(dt, dd) {
+  color: var(--error);
+}
+
+.primary-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.75rem 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.overview .primary-action {
+  justify-content: space-between;
+  margin-top: 1.5rem;
+}
+
+.primary-action span {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.tower {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #d7e0d2;
+  border-radius: 6px;
+  background: #edf1e8;
+}
+
+.tower figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+  font-weight: 750;
+}
+
+.record-count {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.plot {
+  position: relative;
+  height: clamp(13rem, 32vw, 20rem);
+  border-bottom: 1px solid #769180;
+  background-image: linear-gradient(to top, #d7e0d2 1px, transparent 1px);
+  background-size: 100% 25%;
+}
+
+.blocks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+
+.block {
+  flex: none;
+  width: min(44%, 11.5rem);
+  background: #345e49;
+  box-shadow: inset 0 1px #ffffff45;
+}
+
+.block:nth-child(5n + 2) { background: #508066; }
+.block:nth-child(5n + 3) { background: #669273; }
+.block:nth-child(5n + 4) { background: #82a98a; }
+.block:nth-child(5n + 5) { background: #a2be98; }
+
+.budget-line {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 2px dashed #39594a;
+}
+
+.budget-line span {
+  position: absolute;
+  right: 0;
+  bottom: 0.25rem;
+  padding-inline: 0.25rem;
+  background: #edf1e8;
+  color: #39594a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.expense-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 31rem;
+}
+
+.expense-form label {
+  font-weight: 750;
+}
+
+.amount-field {
+  position: relative;
+}
+
+.amount-field input {
+  width: 100%;
+  min-height: 3.625rem;
+  padding: 0.75rem 2.75rem 0.75rem 1rem;
+  border: 1px solid #809786;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font-size: 1.25rem;
+}
+
+.amount-field input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.amount-field span {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  translate: 0 -50%;
+  color: var(--muted);
+}
+
+.field-help,
+.field-error {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.field-error {
+  color: var(--error);
+}
+
+.field-error:empty {
+  display: none;
+}
+
+.expense-form .primary-action {
+  margin-top: 0.625rem;
+}
+
+.expense-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.expense-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.expense-list strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .header-inner {
+    min-height: 3.75rem;
+  }
+
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
